@@ -6,8 +6,29 @@ npm install
 npm install @capacitor/core @capacitor/cli @capacitor/android
 npm run build
 
+if [ -f "google-services.json" ]; then
+  echo "Found google-services.json — enabling native in-app Google Sign-In..."
+  npm install @capacitor-firebase/authentication
+fi
+
 if [ ! -d "android" ]; then
   npx cap add android
+fi
+if [ -f "google-services.json" ]; then
+  cp google-services.json android/app/google-services.json
+  if [ -f "android/app/src/main/res/values/strings.xml" ]; then
+    node -e '
+      const fs = require("fs");
+      const cfg = JSON.parse(fs.readFileSync("firebase-applet-config.json", "utf8"));
+      const cid = cfg.oAuthClientId;
+      const p = "android/app/src/main/res/values/strings.xml";
+      let xml = fs.readFileSync(p, "utf8");
+      if (cid && !xml.includes("default_web_client_id")) {
+        xml = xml.replace("</resources>", `    <string name="default_web_client_id">${cid}</string>\n</resources>`);
+        fs.writeFileSync(p, xml);
+      }
+    '
+  fi
 fi
 npx cap sync android
 

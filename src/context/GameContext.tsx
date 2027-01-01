@@ -49,6 +49,7 @@ import {
 } from '../services/cloudSync';
 
 const STORAGE_KEY = 'solo_leveling_state_v1';
+const DAILY_SYNC_KEY = 'solo_leveling_last_daily_sync_v1';
 
 export interface ToastMessage {
   id: string;
@@ -413,6 +414,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setCloudConflict(null);
         setLastSyncedAt(new Date().toISOString());
         setSyncStatus('synced');
+        try {
+          localStorage.setItem(DAILY_SYNC_KEY, getTodayDateKey());
+        } catch {
+          // ignore
+        }
         if (reason) {
           playTransitionSound(snapshot.profile.soundEnabled, { force: true });
           pushToast({ title: 'Synced to Gmail cloud', subtitle: user.email || '', tone: 'blue' });
@@ -478,6 +484,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           lastSyncedFingerprintRef.current = computeSyncFingerprint(local);
           setLastSyncedAt(new Date().toISOString());
           setSyncStatus('synced');
+          try {
+            localStorage.setItem(DAILY_SYNC_KEY, getTodayDateKey());
+          } catch {
+            // ignore
+          }
           pushToast({
             title: 'Gmail linked & backed up',
             subtitle: user.email || '',
@@ -520,46 +531,103 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [authReady, computeSyncFingerprint, pushToast, restoreFromCloud, user]);
 
-  // Debounced auto-sync for persisted state changes (ignores activeDraft set ticks)
+  // Automatic daily cloud upload after 12:00 AM local midnight (runs locally the rest of the time)
   useEffect(() => {
     if (!authReady || !user || !user.emailVerified) return;
     if (linkedUidRef.current !== user.uid) return;
     if (cloudConflict) return;
 
-    if (suppressNextAutoSyncRef.current) {
-      suppressNextAutoSyncRef.current = false;
-      return;
-    }
+    let cancelled = false;
+    let midnightTimer: number | undefined;
 
-    const pendingSession = pendingSessionSyncRef.current;
-    const fp = computeSyncFingerprint(state);
-    if (!pendingSession && fp === lastSyncedFingerprintRef.current) return;
+    const runDailyAutoUpload = async (label: string) => {
+      if (cancelled) return;
+      const today = getTodayDateKey();
+      let lastDaily: string | null = null;
+      try {
+        lastDaily = localStorage.getItem(DAILY_SYNC_KEY);
+      } catch {
+        lastDaily = null;
+      }
+      if (lastDaily === today) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-    const delay = pendingSession ? 120 : 2600;
-    const timer = window.setTimeout(async () => {
-      const toSyncSession = pendingSessionSyncRef.current;
       pendingSessionSyncRef.current = null;
       setSyncStatus('syncing');
       try {
         await syncHunterToCloud(user, stateRef.current, {
-          sessionToSync: toSyncSession?.session,
-          event: toSyncSession?.event,
+          syncAllSessions: true,
           hunterDocExists: hunterDocExistsRef.current,
+          event: {
+            type: 'cloud_sync',
+            summary: label,
+            value: stateRef.current.profile.totalXP,
+          },
         });
+        if (cancelled) return;
         hunterDocExistsRef.current = true;
         lastSyncedFingerprintRef.current = computeSyncFingerprint(stateRef.current);
         setLastSyncedAt(new Date().toISOString());
         setSyncStatus('synced');
         setSyncError(null);
+        try {
+          localStorage.setItem(DAILY_SYNC_KEY, today);
+        } catch {
+          // ignore
+        }
+        pushToast({
+          title: 'Daily 12 AM backup complete',
+          subtitle: user.email || 'Cloud synced',
+          tone: 'emerald',
+        });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Auto-sync failed';
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : 'Daily auto-upload failed';
         setSyncError(msg);
         setSyncStatus('error');
       }
-    }, delay);
+    };
 
-    return () => window.clearTimeout(timer);
-  }, [authReady, cloudConflict, computeSyncFingerprint, state, user]);
+    const scheduleNextMidnight = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        5
+      );
+      const msUntilMidnight = Math.max(5000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = window.setTimeout(async () => {
+        await runDailyAutoUpload('Automatic daily 12 AM backup');
+        if (!cancelled) scheduleNextMidnight();
+      }, msUntilMidnight);
+    };
+
+    // Catch-up upload if the app was closed across 12:00 AM midnight
+    void runDailyAutoUpload('Automatic daily backup (after 12 AM)');
+    scheduleNextMidnight();
+
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        void runDailyAutoUpload('Automatic daily backup (after 12 AM)');
+      }
+    };
+    const onOnline = () => {
+      void runDailyAutoUpload('Automatic daily backup (back online)');
+    };
+
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('online', onOnline);
+
+    return () => {
+      cancelled = true;
+      if (midnightTimer) window.clearTimeout(midnightTimer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [authReady, cloudConflict, computeSyncFingerprint, pushToast, user]);
 
   /**
    * Computes current achievement metric values & grants any newly unlocked achievements.

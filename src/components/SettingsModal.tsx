@@ -126,8 +126,8 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
                 </h3>
                 <p className="mt-0.5 text-xs text-[#9cb0d8] leading-relaxed">
                   {user
-                    ? 'Your workouts, quests, programs, and hunter stats sync automatically to your linked Gmail ID.'
-                    : 'Link your Gmail ID to back up and sync all progress across web and mobile.'}
+                    ? 'Runs locally first. Auto-uploads daily after 12:00 AM, or tap the top-right Sync button anytime.'
+                    : 'Runs locally on your device. Optionally link your Gmail ID to auto-upload daily after 12:00 AM.'}
                 </p>
               </div>
               {isAdmin && (

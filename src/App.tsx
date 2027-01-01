@@ -9,6 +9,7 @@ import {
   Crown,
   Dumbbell,
   Play,
+  RefreshCw,
   ScrollText,
   Settings,
   Shield,
@@ -46,9 +47,24 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: React.ElementType }[] = [
 
 const AppShell: React.FC = () => {
   const { user, isAdmin } = useAuth();
-  const { state, currentTab, switchTab, levelInfo, currentRank, updateProfile, syncStatus } = useGame();
+  const { state, currentTab, switchTab, levelInfo, currentRank, updateProfile, syncStatus, syncNow, pushToast } = useGame();
   const [showSettings, setShowSettings] = useState(false);
   const [bootVisible, setBootVisible] = useState(true);
+
+  const handleManualSync = async () => {
+    if (!user) {
+      playWindowOpenSound(state.profile.soundEnabled);
+      setShowSettings(true);
+      pushToast({
+        title: 'Link Gmail to sync',
+        subtitle: 'Running locally — auto-uploads daily after 12 AM once linked.',
+        tone: 'blue',
+      });
+      return;
+    }
+    if (syncStatus === 'syncing') return;
+    await syncNow('Manual sync from header');
+  };
 
   useEffect(() => {
     const t = window.setTimeout(() => setBootVisible(false), 900);
@@ -254,6 +270,27 @@ const AppShell: React.FC = () => {
           )}
           <button
             type="button"
+            onClick={() => void handleManualSync()}
+            disabled={syncStatus === 'syncing'}
+            className="relative min-h-[40px] px-2.5 flex items-center justify-center gap-1.5 rounded-lg border border-[#2b9cff]/30 bg-[#0b1730]/80 text-[11px] font-bold text-[#d8ecff] hover:bg-[#112347] transition cursor-pointer disabled:opacity-70"
+            aria-label="Sync data to cloud"
+            title={user ? 'Sync now (auto-uploads daily after 12:00 AM)' : 'Link Gmail to enable cloud sync'}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 shrink-0 ${
+                syncStatus === 'syncing'
+                  ? 'animate-spin text-[#5bb7ff]'
+                  : syncStatus === 'error'
+                  ? 'text-rose-300'
+                  : user
+                  ? 'text-emerald-300'
+                  : 'text-[#8ea0c4]'
+              }`}
+            />
+            <span>{syncStatus === 'syncing' ? '…' : 'Sync'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => updateProfile({ soundEnabled: !state.profile.soundEnabled })}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#9cb0d8] hover:text-white cursor-pointer"
             aria-label={state.profile.soundEnabled ? 'Mute transition sound' : 'Enable transition sound'}
@@ -277,7 +314,43 @@ const AppShell: React.FC = () => {
 
       {/* Main Content Canvas */}
       <main className="flex-1 lg:pl-64 pb-24 lg:pb-12">
-        <div key={currentTab} className="max-w-6xl mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-8 animate-system-view">
+        {/* Desktop Top-Right Manual Sync Bar */}
+        <div className="hidden lg:flex items-center justify-end max-w-6xl mx-auto px-8 pt-5 pb-1">
+          <button
+            type="button"
+            onClick={() => void handleManualSync()}
+            disabled={syncStatus === 'syncing'}
+            className="min-h-[38px] px-3.5 rounded-xl border border-[#2b9cff]/32 bg-[#0b162e]/90 hover:bg-[#112245] text-xs font-bold text-[#dcebff] flex items-center gap-2 transition cursor-pointer disabled:opacity-70"
+            title={
+              user
+                ? 'Manual sync · Auto-uploads daily after 12:00 AM'
+                : 'Runs locally · Link Gmail to enable daily 12 AM auto-backup'
+            }
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 shrink-0 ${
+                syncStatus === 'syncing'
+                  ? 'animate-spin text-[#5bb7ff]'
+                  : syncStatus === 'error'
+                  ? 'text-rose-300'
+                  : user
+                  ? 'text-emerald-300'
+                  : 'text-[#8ea0c4]'
+              }`}
+            />
+            <span>
+              {syncStatus === 'syncing'
+                ? 'Syncing…'
+                : syncStatus === 'error'
+                ? 'Retry Sync'
+                : user
+                ? 'Sync Now'
+                : 'Sync (Local)'}
+            </span>
+          </button>
+        </div>
+
+        <div key={currentTab} className="max-w-6xl mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-4 animate-system-view">
           {renderView()}
         </div>
       </main>
