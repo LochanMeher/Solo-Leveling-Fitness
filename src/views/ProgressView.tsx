@@ -187,7 +187,7 @@ export const ProgressView: React.FC = () => {
 
       {/* ANALYTICS TAB */}
       {subTab === 'analytics' && (
-        <div className="space-y-5">
+        <div className="space-y-5 animate-system-in">
           {state.sessions.length === 0 && (
             <div className="rounded-2xl system-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -330,7 +330,7 @@ export const ProgressView: React.FC = () => {
 
       {/* HISTORY TAB */}
       {subTab === 'history' && (
-        <div className="space-y-3">
+        <div className="space-y-3 animate-system-in">
           {state.sessions.length === 0 ? (
             <div className="rounded-2xl system-panel p-10 text-center text-sm text-[#8ea0c4]">
               No completed workouts recorded yet.
@@ -424,7 +424,7 @@ export const ProgressView: React.FC = () => {
 
       {/* BODY METRICS TAB */}
       {subTab === 'body' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-system-in">
           <form onSubmit={handleAddMetric} className="lg:col-span-5 rounded-2xl system-panel p-5 space-y-3.5 self-start">
             <h2 className="font-[var(--font-heading)] text-lg font-bold text-white flex items-center gap-2">
               <Scale className="w-4 h-4 text-[#5bb7ff]" />

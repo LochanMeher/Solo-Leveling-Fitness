@@ -15,7 +15,7 @@ import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { useGame } from '../context/GameContext';
 import { LoggedSet, SetType } from '../types';
-import { playRestCompleteChime } from '../utils/audio';
+import { playRestCompleteChime, playSetCheckSound, playSystemClickSound } from '../utils/audio';
 import {
   formatWeight,
   getProgressionRecommendation,
@@ -491,16 +491,22 @@ export const TrainView: React.FC = () => {
 
                         <button
                           type="button"
+                          data-major-sound="true"
                           onClick={() => {
                             const nextDone = !s.completed;
                             updateDraftSet(se.id, s.id, { completed: nextDone });
-                            if (nextDone && state.profile.autoStartRestTimer) {
-                              startRestTimer(se.restSec);
+                            if (nextDone) {
+                              playSetCheckSound(state.profile.soundEnabled);
+                              if (state.profile.autoStartRestTimer) {
+                                startRestTimer(se.restSec);
+                              }
+                            } else {
+                              playSystemClickSound(state.profile.soundEnabled);
                             }
                           }}
-                          className={`min-h-[42px] rounded-lg flex items-center justify-center border transition cursor-pointer ${
+                          className={`min-h-[42px] rounded-lg flex items-center justify-center border transition active:scale-95 cursor-pointer ${
                             s.completed
-                              ? 'border-emerald-400 bg-emerald-400 text-[#04120c]'
+                              ? 'animate-set-surge border-emerald-400 bg-emerald-400 text-[#04120c] shadow-[0_0_14px_rgba(52,211,153,0.45)]'
                               : 'border-[#6e98e6]/25 bg-[#111e3b] text-[#7e93bd] hover:text-white hover:border-[#2b9cff]'
                           }`}
                           aria-label={s.completed ? 'Uncheck set' : 'Complete set'}

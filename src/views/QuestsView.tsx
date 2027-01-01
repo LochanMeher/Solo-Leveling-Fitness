@@ -124,7 +124,7 @@ export const QuestsView: React.FC = () => {
 
       {/* DAILY QUESTS TAB */}
       {subTab === 'daily' && (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-system-in">
           <div className="rounded-2xl system-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="text-xs text-[#5bb7ff] font-medium">
@@ -250,7 +250,7 @@ export const QuestsView: React.FC = () => {
 
       {/* WEEKLY DUNGEON GATES */}
       {subTab === 'gates' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-system-in">
           {WEEKLY_DUNGEON_GATES.map((gate) => {
             const currentRaw = getWeeklyGateProgress(gate.id);
             const pct = Math.min(100, Math.round((currentRaw / gate.target) * 100));
@@ -328,7 +328,7 @@ export const QuestsView: React.FC = () => {
 
       {/* ACHIEVEMENTS & TITLES */}
       {subTab === 'achievements' && (
-        <div className="space-y-5">
+        <div className="space-y-5 animate-system-in">
           {/* Equippable Titles */}
           <section className="rounded-2xl system-panel p-5">
             <div className="flex items-center gap-2 mb-3">

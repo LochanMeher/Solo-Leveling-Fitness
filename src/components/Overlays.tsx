@@ -32,11 +32,12 @@ export const ToastStack: React.FC = () => {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl bg-[#091124]/95 border ${borderColor} p-3.5 shadow-2xl backdrop-blur-md animate-system-in`}
+            className={`pointer-events-auto system-rim flex items-start gap-3 rounded-xl bg-[#071127]/94 border ${borderColor} p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.65),0_0_24px_rgba(43,156,255,0.14)] backdrop-blur-xl animate-modal-in`}
           >
             <CheckCircle2 className={`w-4 h-4 mt-0.5 shrink-0 ${iconColor}`} />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-white leading-tight">{t.title}</p>
+              <p className="text-[10px] font-semibold tracking-widest uppercase text-[#7eb8ff]">Notice</p>
+              <p className="text-sm font-semibold text-white leading-tight mt-0.5">{t.title}</p>
               {t.subtitle && <p className="mt-0.5 text-xs text-[#9cb0d8]">{t.subtitle}</p>}
             </div>
             <button

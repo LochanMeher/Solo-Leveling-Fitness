@@ -208,7 +208,7 @@ export const WorkoutsView: React.FC = () => {
 
       {/* PROGRAMS TAB */}
       {subTab === 'programs' && (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-system-in">
           <div className="flex flex-wrap gap-2.5">
             <button
               type="button"
@@ -337,7 +337,7 @@ export const WorkoutsView: React.FC = () => {
 
       {/* SMART PROGRAM GENERATOR TAB */}
       {subTab === 'generator' && (
-        <form onSubmit={handleGenerate} className="rounded-2xl system-panel p-5 sm:p-6 max-w-2xl space-y-5">
+        <form onSubmit={handleGenerate} className="rounded-2xl system-panel p-5 sm:p-6 max-w-2xl space-y-5 animate-system-in">
           <div>
             <h2 className="font-[var(--font-heading)] text-xl font-bold text-white">
               Rule-Based Smart Program Generator
@@ -453,7 +453,7 @@ export const WorkoutsView: React.FC = () => {
 
       {/* EXERCISE LIBRARY TAB */}
       {subTab === 'exercises' && (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-system-in">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
@@ -503,7 +503,7 @@ export const WorkoutsView: React.FC = () => {
 
       {/* GYM PROFILES TAB */}
       {subTab === 'gyms' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-system-in">
           <div className="lg:col-span-7 space-y-3">
             {state.gymProfiles.map((g) => (
               <article key={g.id} className="rounded-2xl system-panel p-5">

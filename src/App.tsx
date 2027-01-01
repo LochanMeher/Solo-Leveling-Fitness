@@ -18,8 +18,10 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { LevelUpModal, SessionSummaryModal, ToastStack } from './components/Overlays';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal } from './components/SettingsModal';
+import { SystemTransitionFX } from './components/SystemTransitionFX';
 import { GameProvider, useGame } from './context/GameContext';
 import { AppTab } from './types';
+import { playWindowCloseSound, playWindowOpenSound } from './utils/audio';
 import { ProgressView } from './views/ProgressView';
 import { QuestsView } from './views/QuestsView';
 import { StatusView } from './views/StatusView';
@@ -73,9 +75,16 @@ const AppShell: React.FC = () => {
           aria-label="Skip intro"
         >
           <div className="animate-boot flex flex-col items-center gap-5 max-w-md w-full">
-            <div className="h-28 w-28 overflow-hidden rounded-3xl border-2 border-[#2b9cff]/60 shadow-[0_0_50px_rgba(43,156,255,0.28)]">
+            <div className="h-28 w-28 overflow-hidden rounded-3xl border-2 border-[#2b9cff]/70 shadow-[0_0_60px_rgba(43,156,255,0.36)]">
               <img src={LOGO_SRC} alt="SOLO LEVELING" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
             </div>
+            <div
+              className="animate-edge-flash h-[1.5px] w-48 rounded-full"
+              style={{
+                background: 'linear-gradient(90deg, transparent, #2b9cff, #e6f4ff, #8b5cf6, transparent)',
+                boxShadow: '0 0 18px rgba(43,156,255,0.85)',
+              }}
+            />
             <img
               src={WORDMARK_SRC}
               alt="SOLO LEVELING wordmark"
@@ -111,12 +120,18 @@ const AppShell: React.FC = () => {
                 key={id}
                 type="button"
                 onClick={() => switchTab(id)}
-                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-sm font-semibold transition cursor-pointer ${
+                className={`relative w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-sm font-semibold transition cursor-pointer overflow-hidden ${
                   active
                     ? 'bg-[#2b9cff]/16 text-white border border-[#2b9cff]/35'
                     : 'text-[#8ea0c4] hover:text-white hover:bg-white/[0.04] border border-transparent'
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="animate-nav-slash absolute bottom-0 left-3 right-3 h-[2px] origin-left rounded-full bg-gradient-to-r from-[#2b9cff] to-[#8b5cf6]"
+                  />
+                )}
                 <span className="flex items-center gap-3">
                   <Icon className={`w-4 h-4 ${active ? 'text-[#5bb7ff]' : ''}`} />
                   <span>{label}</span>
@@ -147,7 +162,11 @@ const AppShell: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setShowSettings(true)}
+            data-major-sound="true"
+            onClick={() => {
+              playWindowOpenSound(state.profile.soundEnabled);
+              setShowSettings(true);
+            }}
             className="w-full min-h-[42px] px-3.5 rounded-xl border border-[#6e98e6]/20 bg-white/[0.03] text-xs font-semibold text-[#cbd8f6] flex items-center justify-center gap-2 hover:bg-white/[0.08] hover:text-white transition cursor-pointer"
           >
             <Settings className="w-4 h-4" />
@@ -182,7 +201,11 @@ const AppShell: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setShowSettings(true)}
+            data-major-sound="true"
+            onClick={() => {
+              playWindowOpenSound(state.profile.soundEnabled);
+              setShowSettings(true);
+            }}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#9cb0d8] hover:text-white cursor-pointer"
             aria-label="Open settings and APK export"
           >
@@ -193,7 +216,7 @@ const AppShell: React.FC = () => {
 
       {/* Main Content Canvas */}
       <main className="flex-1 lg:pl-64 pb-24 lg:pb-12">
-        <div className="max-w-6xl mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        <div key={currentTab} className="max-w-6xl mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-8 animate-system-view">
           {renderView()}
         </div>
       </main>
@@ -212,10 +235,16 @@ const AppShell: React.FC = () => {
                 key={id}
                 type="button"
                 onClick={() => switchTab(id)}
-                className={`min-h-[52px] flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                className={`relative min-h-[52px] flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                   active ? 'text-[#5bb7ff]' : 'text-[#7e93bd] hover:text-[#cbd8f6]'
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="animate-nav-slash absolute top-0 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-[#2b9cff] to-[#8b5cf6]"
+                  />
+                )}
                 <span className="relative">
                   <Icon className="w-5 h-5" />
                   {liveDot && (
@@ -234,10 +263,18 @@ const AppShell: React.FC = () => {
       </nav>
 
       {/* Overlays & Utilities */}
+      <SystemTransitionFX />
       <ToastStack />
       <LevelUpModal />
       <SessionSummaryModal />
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => {
+            playWindowCloseSound(state.profile.soundEnabled);
+            setShowSettings(false);
+          }}
+        />
+      )}
       <OfflineIndicator />
     </div>
   );

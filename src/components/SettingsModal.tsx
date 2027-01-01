@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useGame } from '../context/GameContext';
-import { playTransitionSound } from '../utils/audio';
+import { playSystemClickSound, playTransitionSound, playWindowOpenSound } from '../utils/audio';
 
 interface Props {
   onClose: () => void;
@@ -87,6 +87,7 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
           </div>
           <button
             type="button"
+            data-major-sound="true"
             onClick={onClose}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#8ea0c4] hover:text-white cursor-pointer"
             aria-label="Close settings"
@@ -190,8 +191,8 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
             <h3 className="text-xs font-semibold text-[#8ea0c4]">Transition Audio & Timers</h3>
             <div className="flex items-center justify-between py-1">
               <div>
-                <div className="text-sm font-semibold text-white">System Transition Sound</div>
-                <div className="text-xs text-[#8ea0c4]">Plays on tab switches, quest clears & level-ups</div>
+                <div className="text-sm font-semibold text-white">System Audio</div>
+                <div className="text-xs text-[#8ea0c4]">Uploaded sound on workouts, quests, clears & saves · custom click elsewhere</div>
               </div>
               <button
                 type="button"
@@ -222,13 +223,32 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => playTransitionSound(true, { force: true })}
-              className="min-h-[40px] px-4 rounded-xl border border-[#6e98e6]/25 bg-white/5 text-xs font-semibold text-[#d8ecff] hover:bg-white/10 cursor-pointer"
-            >
-              Test Transition Sound
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-major-sound="true"
+                onClick={() => playTransitionSound(true, { force: true })}
+                className="min-h-[40px] px-4 rounded-xl border border-[#2b9cff]/35 bg-[#2b9cff]/12 text-xs font-semibold text-[#d8ecff] hover:bg-[#2b9cff]/22 cursor-pointer"
+              >
+                Test System Sound
+              </button>
+              <button
+                type="button"
+                data-major-sound="true"
+                onClick={() => playSystemClickSound(true, { force: true })}
+                className="min-h-[40px] px-4 rounded-xl border border-[#6e98e6]/25 bg-white/5 text-xs font-semibold text-[#d8ecff] hover:bg-white/10 cursor-pointer"
+              >
+                Test Click Sound
+              </button>
+              <button
+                type="button"
+                data-major-sound="true"
+                onClick={() => playWindowOpenSound(true)}
+                className="min-h-[40px] px-4 rounded-xl border border-[#8b5cf6]/35 bg-[#8b5cf6]/12 text-xs font-semibold text-[#e2d8ff] hover:bg-[#8b5cf6]/22 cursor-pointer"
+              >
+                Test Window Sound
+              </button>
+            </div>
           </section>
 
           {/* Local Storage Backup */}

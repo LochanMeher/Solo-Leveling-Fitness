@@ -65,6 +65,8 @@ interface GameContextValue {
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
+  transitionSeq: number;
+  clearBurst: { seq: number; tone: 'blue' | 'violet' } | null;
 
   // Quests & Gates
   getScaledQuestTarget: (quest: DailyQuest) => number;
@@ -204,6 +206,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null);
   const [lastSessionSummary, setLastSessionSummary] = useState<WorkoutSession | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [transitionSeq, setTransitionSeq] = useState(0);
+  const [clearBurst, setClearBurst] = useState<{ seq: number; tone: 'blue' | 'violet' } | null>(null);
   const pendingLevelRef = useRef<LevelUpEvent | null>(null);
 
   const todayKey = getTodayDateKey();
@@ -268,7 +272,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const switchTab = useCallback(
     (tab: AppTab, silent = false) => {
       setCurrentTab(tab);
-      if (!silent) {
+      setTransitionSeq((n) => n + 1);
+      if (!silent && tab === 'quests') {
         playTransitionSound(state.profile.soundEnabled);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -448,6 +453,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.setTimeout(() => {
         if (shouldPlayAudio) {
           playTransitionSound(state.profile.soundEnabled, { force: true });
+          const isViolet = Boolean(pendingLevelRef.current) || toastQueue.some((t) => t.tone === 'violet');
+          setClearBurst({ seq: Date.now(), tone: isViolet ? 'violet' : 'blue' });
+          window.setTimeout(() => setClearBurst(null), 700);
         }
         toastQueue.forEach((t) => pushToast(t));
         if (pendingLevelRef.current) {
@@ -563,9 +571,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         dailyQuests: [...prev.dailyQuests, created],
       }));
-      pushToast({ title: `Added Daily Quest: ${created.title}`, tone: 'blue' });
+      playTransitionSound(state.profile.soundEnabled, { force: true });
+      setTransitionSeq((n) => n + 1);
+      pushToast({ title: `Saved Daily Quest: ${created.title}`, tone: 'blue' });
     },
-    [pushToast]
+    [pushToast, state.profile.soundEnabled]
   );
 
   const deleteCustomQuest = useCallback((questId: string) => {
@@ -686,7 +696,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       setState((prev) => ({ ...prev, activeDraft: draft }));
       setCurrentTab('train');
-      playTransitionSound(state.profile.soundEnabled);
+      setTransitionSeq((n) => n + 1);
+      playTransitionSound(state.profile.soundEnabled, { force: true });
     },
     [createDefaultSets, state.profile.soundEnabled]
   );
@@ -701,7 +712,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       setState((prev) => ({ ...prev, activeDraft: draft }));
       setCurrentTab('train');
-      playTransitionSound(state.profile.soundEnabled);
+      setTransitionSeq((n) => n + 1);
+      playTransitionSound(state.profile.soundEnabled, { force: true });
     },
     [state.profile.soundEnabled]
   );
@@ -1033,9 +1045,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           source: 'Program Saved',
         };
       });
+      playTransitionSound(state.profile.soundEnabled, { force: true });
+      setTransitionSeq((n) => n + 1);
       pushToast({ title: `Saved program: ${program.name}`, tone: 'blue' });
     },
-    [awardXPAndEvaluate, pushToast]
+    [awardXPAndEvaluate, pushToast, state.profile.soundEnabled]
   );
 
   const deleteProgram = useCallback((programId: string) => {
@@ -1140,10 +1154,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         customExercises: [created, ...prev.customExercises],
       }));
-      pushToast({ title: `Added exercise: ${created.name}`, tone: 'blue' });
+      playTransitionSound(state.profile.soundEnabled, { force: true });
+      setTransitionSeq((n) => n + 1);
+      pushToast({ title: `Saved exercise: ${created.name}`, tone: 'blue' });
       return created;
     },
-    [pushToast]
+    [pushToast, state.profile.soundEnabled]
   );
 
   const deleteCustomExercise = useCallback((exerciseId: string) => {
@@ -1164,9 +1180,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : [...prev.gymProfiles, profile],
         };
       });
+      playTransitionSound(state.profile.soundEnabled, { force: true });
+      setTransitionSeq((n) => n + 1);
       pushToast({ title: `Saved gym profile: ${profile.name}`, tone: 'blue' });
     },
-    [pushToast]
+    [pushToast, state.profile.soundEnabled]
   );
 
   const deleteGymProfile = useCallback((profileId: string) => {
@@ -1186,9 +1204,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
         return { ...prev, bodyMetrics: updated };
       });
+      playTransitionSound(state.profile.soundEnabled, { force: true });
+      setTransitionSeq((n) => n + 1);
       pushToast({ title: 'Body metrics saved', tone: 'blue' });
     },
-    [pushToast]
+    [pushToast, state.profile.soundEnabled]
   );
 
   const deleteBodyMetric = useCallback((id: string) => {
@@ -1431,6 +1451,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     toasts,
     pushToast,
     dismissToast,
+    transitionSeq,
+    clearBurst,
     getScaledQuestTarget,
     updateQuestProgress,
     incrementQuest,
