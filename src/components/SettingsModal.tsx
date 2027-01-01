@@ -24,7 +24,7 @@ interface Props {
 }
 
 export const SettingsModal: React.FC<Props> = ({ onClose }) => {
-  const { user, isAdmin, signingIn, authError, signInWithGoogle, signOutUser } = useAuth();
+  const { user, isAdmin, signingIn, authError, authErrorCode, signInWithGoogle, signOutUser } = useAuth();
   const {
     state,
     updateProfile,
@@ -161,7 +161,26 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
                   <span>{signingIn ? 'Connecting Gmail…' : 'Link Gmail Account'}</span>
                 </button>
                 {authError && (
-                  <p className="text-[11px] text-rose-300 leading-snug">{authError}</p>
+                  <div className="rounded-lg border border-rose-400/35 bg-rose-500/12 p-2.5 space-y-2">
+                    <p className="text-[11px] text-rose-200 leading-snug break-words">{authError}</p>
+                    {authErrorCode === 'auth/unauthorized-domain' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const host = window.location.hostname || 'localhost';
+                          try {
+                            await navigator.clipboard.writeText(host);
+                            pushToast({ title: 'Domain copied', subtitle: host, tone: 'blue' });
+                          } catch {
+                            pushToast({ title: host, subtitle: 'Copy this domain into Firebase Auth', tone: 'blue' });
+                          }
+                        }}
+                        className="w-full min-h-[34px] rounded-lg border border-rose-300/35 bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-bold text-white cursor-pointer"
+                      >
+                        Copy Domain ({typeof window !== 'undefined' ? window.location.hostname : ''})
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             ) : (

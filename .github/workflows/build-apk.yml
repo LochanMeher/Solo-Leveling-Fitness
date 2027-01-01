@@ -39,18 +39,51 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Apply app launcher icons from uploaded logo
+      - name: Apply app launcher icons & splash screen from uploaded logo
         run: |
-          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-          mkdir -p android/app/src/main/res/mipmap-xxhdpi
-          mkdir -p android/app/src/main/res/mipmap-xhdpi
-          mkdir -p android/app/src/main/res/mipmap-hdpi
-          mkdir -p android/app/src/main/res/mipmap-mdpi
-          cp public/pwa-512x512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
-          cp public/pwa-192x192.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
-          cp public/pwa-192x192.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png || true
-          cp public/pwa-192x192.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png || true
-          cp public/pwa-192x192.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png || true
+          RES="android/app/src/main/res"
+          # Remove Capacitor default X vector/adaptive foreground drawables
+          rm -f "$RES/drawable/ic_launcher_background.xml"
+          rm -f "$RES/drawable-v24/ic_launcher_foreground.xml"
+
+          # Copy exact Solo Leveling icons for every Android DPI (legacy, round, adaptive foreground)
+          for dpi in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "$RES/$dpi"
+            cp "android-assets/$dpi/ic_launcher.png" "$RES/$dpi/ic_launcher.png"
+            cp "android-assets/$dpi/ic_launcher_round.png" "$RES/$dpi/ic_launcher_round.png"
+            cp "android-assets/$dpi/ic_launcher_foreground.png" "$RES/$dpi/ic_launcher_foreground.png"
+          done
+
+          # Force Android 8+ adaptive icon XML to use our foreground and #050811 background
+          mkdir -p "$RES/mipmap-anydpi-v26"
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'XMLEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          XMLEOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          # Set midnight-obsidian background color resource
+          mkdir -p "$RES/values"
+          cat > "$RES/values/ic_launcher_background.xml" <<'XMLEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#050811</color>
+          </resources>
+          XMLEOF
+
+          # Replace ALL Capacitor default splash.png screens so app launch shows SOLO LEVELING logo
+          for sp in $(find "$RES" -name "splash.png"); do
+            case "$sp" in
+              *land*) cp android-assets/splash-land.png "$sp" ;;
+              *port*) cp android-assets/splash-port.png "$sp" ;;
+              *) cp android-assets/splash-square.png "$sp" ;;
+            esac
+          done
+          mkdir -p "$RES/drawable"
+          cp android-assets/splash-port.png "$RES/drawable/splash.png"
 
       - name: Compile debug APK
         working-directory: android
