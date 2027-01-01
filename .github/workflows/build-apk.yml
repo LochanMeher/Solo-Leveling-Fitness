@@ -35,10 +35,32 @@ jobs:
       - name: Configure native Google Sign-In (if google-services.json is present)
         run: |
           if [ -f "google-services.json" ]; then
-            echo "Found google-services.json — enabling native in-app Google Sign-In."
-            npm install @capacitor-firebase/authentication
+            echo "================================================================"
+            echo "NATIVE GMAIL SIGN-IN: ENABLED (found google-services.json)"
+            echo "================================================================"
+            node -e '
+              const fs = require("fs");
+              const gs = JSON.parse(fs.readFileSync("google-services.json", "utf8"));
+              const pkgs = (gs.client || []).map(c => c.client_info?.android_client_info?.package_name).filter(Boolean);
+              console.log("Android packages in google-services.json:", pkgs.join(", ") || "(none)");
+              if (!pkgs.includes("com.sololeveling.workout")) {
+                console.warn("WARNING: com.sololeveling.workout not found in google-services.json!");
+              }
+            '
+            CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]" 2>/dev/null || echo "")
+            if [ -n "$CAP_MAJOR" ]; then
+              echo "Detected @capacitor/core major version: $CAP_MAJOR"
+              npm install "@capacitor-firebase/authentication@^${CAP_MAJOR}.0.0" || npm install "@capacitor-firebase/authentication@^${CAP_MAJOR}.0.0" --legacy-peer-deps || npm install @capacitor-firebase/authentication --legacy-peer-deps
+            else
+              npm install @capacitor-firebase/authentication || npm install @capacitor-firebase/authentication --legacy-peer-deps
+            fi
           else
-            echo "No google-services.json found — skipping native Google Sign-In plugin."
+            echo "================================================================"
+            echo "NATIVE GMAIL SIGN-IN: DISABLED (google-services.json not found)"
+            echo "The APK will still work 100% offline with local storage."
+            echo "To enable Gmail login inside the APK, upload google-services.json"
+            echo "to the repo root (next to package.json) and re-run this workflow."
+            echo "================================================================"
           fi
 
       - name: Add Android project & sync assets
@@ -56,9 +78,14 @@ jobs:
                 const cid = cfg.oAuthClientId;
                 const p = "android/app/src/main/res/values/strings.xml";
                 let xml = fs.readFileSync(p, "utf8");
-                if (cid && !xml.includes("default_web_client_id")) {
-                  xml = xml.replace("</resources>", `    <string name="default_web_client_id">${cid}</string>\n</resources>`);
+                if (cid) {
+                  if (xml.includes("name=\"default_web_client_id\"")) {
+                    xml = xml.replace(/<string name="default_web_client_id">[^<]*<\/string>/, `<string name="default_web_client_id">${cid}</string>`);
+                  } else {
+                    xml = xml.replace("</resources>", `    <string name="default_web_client_id">${cid}</string>\n</resources>`);
+                  }
                   fs.writeFileSync(p, xml);
+                  console.log("Injected default_web_client_id into strings.xml");
                 }
               '
             fi
@@ -111,9 +138,26 @@ jobs:
           mkdir -p "$RES/drawable"
           cp android-assets/splash-port.png "$RES/drawable/splash.png"
 
+      - name: Restore persistent debug keystore (optional secret for stable SHA-1)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "Restored persistent debug keystore from ANDROID_KEYSTORE_BASE64."
+          else
+            echo "Using default runner debug keystore. Tip: add ANDROID_KEYSTORE_BASE64 secret to keep SHA-1 constant across rebuilds."
+          fi
+
       - name: Compile debug APK
         working-directory: android
         run: ./gradlew assembleDebug
+
+      - name: Print APK SHA-1 fingerprint (for Firebase Android Google Sign-In)
+        run: |
+          echo "=== SOLO LEVELING APK Signing Fingerprint ==="
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
 
       - name: Upload shareable APK artifact
         uses: actions/upload-artifact@v4

@@ -8,7 +8,12 @@ npm run build
 
 if [ -f "google-services.json" ]; then
   echo "Found google-services.json — enabling native in-app Google Sign-In..."
-  npm install @capacitor-firebase/authentication
+  CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]" 2>/dev/null || echo "")
+  if [ -n "$CAP_MAJOR" ]; then
+    npm install "@capacitor-firebase/authentication@^${CAP_MAJOR}.0.0" || npm install "@capacitor-firebase/authentication@^${CAP_MAJOR}.0.0" --legacy-peer-deps || npm install @capacitor-firebase/authentication --legacy-peer-deps
+  else
+    npm install @capacitor-firebase/authentication || npm install @capacitor-firebase/authentication --legacy-peer-deps
+  fi
 fi
 
 if [ ! -d "android" ]; then
@@ -23,8 +28,12 @@ if [ -f "google-services.json" ]; then
       const cid = cfg.oAuthClientId;
       const p = "android/app/src/main/res/values/strings.xml";
       let xml = fs.readFileSync(p, "utf8");
-      if (cid && !xml.includes("default_web_client_id")) {
-        xml = xml.replace("</resources>", `    <string name="default_web_client_id">${cid}</string>\n</resources>`);
+      if (cid) {
+        if (xml.includes("name=\"default_web_client_id\"")) {
+          xml = xml.replace(/<string name="default_web_client_id">[^<]*<\/string>/, `<string name="default_web_client_id">${cid}</string>`);
+        } else {
+          xml = xml.replace("</resources>", `    <string name="default_web_client_id">${cid}</string>\n</resources>`);
+        }
         fs.writeFileSync(p, xml);
       }
     '

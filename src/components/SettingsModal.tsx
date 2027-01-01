@@ -24,7 +24,17 @@ interface Props {
 }
 
 export const SettingsModal: React.FC<Props> = ({ onClose }) => {
-  const { user, isAdmin, signingIn, authError, authErrorCode, signInWithGoogle, signOutUser } = useAuth();
+  const {
+    user,
+    isAdmin,
+    signingIn,
+    authError,
+    authErrorCode,
+    isNativeApk,
+    hasNativeGooglePlugin,
+    signInWithGoogle,
+    signOutUser,
+  } = useAuth();
   const {
     state,
     updateProfile,
@@ -98,7 +108,7 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#6e98e6]/16">
           <div>
             <h2 className="font-[var(--font-heading)] text-xl font-bold text-white">Settings & Export</h2>
-            <p className="text-xs text-[#8ea0c4]">100% free · Local & Gmail cloud sync · Offline PWA</p>
+            <p className="text-xs text-[#8ea0c4]">100% free · Local &amp; Gmail cloud sync · v2.1</p>
           </div>
           <button
             type="button"
@@ -139,50 +149,94 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
             </div>
 
             {!user ? (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  data-major-sound="true"
-                  disabled={signingIn}
-                  onClick={async () => {
-                    const signed = await signInWithGoogle();
-                    if (signed) {
-                      playTransitionSound(state.profile.soundEnabled, { force: true });
-                    }
-                  }}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#2b9cff] hover:bg-[#52b0ff] text-[#040a16] text-sm font-bold flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="#040a16"
-                      d="M21.35 11.1h-9.18v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-                    />
-                  </svg>
-                  <span>{signingIn ? 'Connecting Gmail…' : 'Link Gmail Account'}</span>
-                </button>
-                {authError && (
-                  <div className="rounded-lg border border-rose-400/35 bg-rose-500/12 p-2.5 space-y-2">
-                    <p className="text-[11px] text-rose-200 leading-snug break-words">{authError}</p>
-                    {authErrorCode === 'auth/unauthorized-domain' && (
+              isNativeApk && !hasNativeGooglePlugin ? (
+                <div className="space-y-2.5">
+                  <div className="rounded-xl border border-[#2b9cff]/30 bg-[#081329] p-3 space-y-2">
+                    <div className="text-xs font-bold text-white">Local-Only APK Mode</div>
+                    <p className="text-[11px] text-[#9cb0d8] leading-relaxed">
+                      All workouts, quests, PRs, and programs save safely on this phone. To turn on native in-app Gmail login &amp; 12 AM cloud sync in the APK, add your Firebase <strong className="text-white">google-services.json</strong> to the APK build (steps in <strong className="text-white">BUILD_APK_README.md</strong>).
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={async () => {
-                          const host = window.location.hostname || 'localhost';
                           try {
-                            await navigator.clipboard.writeText(host);
-                            pushToast({ title: 'Domain copied', subtitle: host, tone: 'blue' });
+                            await navigator.clipboard.writeText('com.sololeveling.workout');
+                            pushToast({ title: 'Package name copied', subtitle: 'com.sololeveling.workout', tone: 'blue' });
                           } catch {
-                            pushToast({ title: host, subtitle: 'Copy this domain into Firebase Auth', tone: 'blue' });
+                            pushToast({ title: 'com.sololeveling.workout', tone: 'blue' });
                           }
                         }}
-                        className="w-full min-h-[34px] rounded-lg border border-rose-300/35 bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-bold text-white cursor-pointer"
+                        className="min-h-[34px] px-2 rounded-lg border border-[#2b9cff]/30 bg-[#2b9cff]/12 hover:bg-[#2b9cff]/22 text-[10px] font-bold text-[#d8ecff] cursor-pointer"
                       >
-                        Copy Domain ({typeof window !== 'undefined' ? window.location.hostname : ''})
+                        Copy Package Name
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText('commanding-canyon-d3zd3');
+                            pushToast({ title: 'Project ID copied', subtitle: 'commanding-canyon-d3zd3', tone: 'blue' });
+                          } catch {
+                            pushToast({ title: 'commanding-canyon-d3zd3', tone: 'blue' });
+                          }
+                        }}
+                        className="min-h-[34px] px-2 rounded-lg border border-[#8b5cf6]/35 bg-[#8b5cf6]/14 hover:bg-[#8b5cf6]/24 text-[10px] font-bold text-[#e2d8ff] cursor-pointer"
+                      >
+                        Copy Project ID
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
+                  <p className="text-[11px] text-[#7e93bd] leading-snug">
+                    Tip: Installing the hosted link via Chrome/Safari (<strong className="text-[#cbd8f6]">Add to Home Screen</strong>) already includes Gmail login &amp; daily 12 AM sync with zero extra setup.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    data-major-sound="true"
+                    disabled={signingIn}
+                    onClick={async () => {
+                      const signed = await signInWithGoogle();
+                      if (signed) {
+                        playTransitionSound(state.profile.soundEnabled, { force: true });
+                      }
+                    }}
+                    className="w-full min-h-[46px] px-4 rounded-xl bg-[#2b9cff] hover:bg-[#52b0ff] text-[#040a16] text-sm font-bold flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#040a16"
+                        d="M21.35 11.1h-9.18v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                      />
+                    </svg>
+                    <span>{signingIn ? 'Connecting Gmail…' : 'Link Gmail Account'}</span>
+                  </button>
+                  {authError && (
+                    <div className="rounded-lg border border-rose-400/35 bg-rose-500/12 p-2.5 space-y-2">
+                      <p className="text-[11px] text-rose-200 leading-snug break-words">{authError}</p>
+                      {authErrorCode === 'auth/unauthorized-domain' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const host = window.location.hostname || 'localhost';
+                            try {
+                              await navigator.clipboard.writeText(host);
+                              pushToast({ title: 'Domain copied', subtitle: host, tone: 'blue' });
+                            } catch {
+                              pushToast({ title: host, subtitle: 'Copy this domain into Firebase Auth', tone: 'blue' });
+                            }
+                          }}
+                          className="w-full min-h-[34px] rounded-lg border border-rose-300/35 bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Copy Domain ({typeof window !== 'undefined' ? window.location.hostname : ''})
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center gap-3 rounded-xl border border-[#6e98e6]/18 bg-[#070f22] p-2.5">

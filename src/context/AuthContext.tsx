@@ -18,6 +18,8 @@ interface NativeFirebaseAuthPlugin {
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
+  isPluginAvailable?: (name: string) => boolean;
+  registerPlugin?: <T>(name: string) => T;
   Plugins?: {
     FirebaseAuthentication?: NativeFirebaseAuthPlugin;
   };
@@ -33,7 +35,27 @@ function isNativeCapacitorApp(): boolean {
 }
 
 function getNativeFirebaseAuth(): NativeFirebaseAuthPlugin | undefined {
-  return getCapacitor()?.Plugins?.FirebaseAuthentication;
+  const cap = getCapacitor();
+  if (!cap) return undefined;
+  const direct = cap.Plugins?.FirebaseAuthentication;
+  if (direct && typeof direct.signInWithGoogle === 'function') {
+    return direct;
+  }
+  if (
+    typeof cap.isPluginAvailable === 'function' &&
+    cap.isPluginAvailable('FirebaseAuthentication') &&
+    typeof cap.registerPlugin === 'function'
+  ) {
+    try {
+      const registered = cap.registerPlugin<NativeFirebaseAuthPlugin>('FirebaseAuthentication');
+      if (registered && typeof registered.signInWithGoogle === 'function') {
+        return registered;
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 const GUEST_SESSION_KEY = 'solo_leveling_guest_session_v1';
@@ -121,7 +143,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setAuthErrorCode('native/plugin-missing');
         setAuthError(
-          'This APK build was compiled without google-services.json, so in-app Gmail Sign-In is disabled to prevent the blank browser redirect. Tap "Continue Offline" below, or open the hosted app link in Chrome/Safari to sync Gmail.'
+          'In-app Gmail sign-in is not yet bundled in this APK build. Your workouts save locally on-device—add google-services.json to enable native Google Sign-In, or use the Chrome/Safari app link to sync Gmail now.'
         );
         return null;
       }

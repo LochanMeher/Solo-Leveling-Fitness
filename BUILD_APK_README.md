@@ -4,18 +4,25 @@ This package contains the **complete, free, subscription-free SOLO LEVELING sour
 
 ---
 
-## Option 1 — Instant Mobile Install (No Compilation Needed)
+## Option 1 — Instant Mobile Install (Recommended — Full App + Gmail Sync Ready Immediately)
 1. Open the hosted app link on Android Chrome or iOS Safari.
-2. Tap **Install App** inside **Settings** (or use browser menu **Add to Home Screen**).
-3. It runs offline with your exact app icon, full-screen midnight-blue interface, and transition sound.
+2. Tap **Install App** inside **Settings** (or browser menu **Add to Home Screen**).
+3. It runs full-screen & offline with your exact SOLO LEVELING icon, transition sounds, **Gmail cloud login**, daily 12:00 AM auto-backup, and the **Admin Portal** with zero extra setup.
 
 ---
 
-## Option 2 — Build a Real `.apk` Automatically in the Cloud (Recommended — Zero Android Studio Needed)
+## Option 2 — Build a Standalone `.apk` on GitHub Actions
 1. Create a free GitHub account and upload this unzipped folder to a new repository.
 2. Go to the **Actions** tab → select **Build SOLO LEVELING Android APK** → click **Run workflow**.
-3. Wait ~3 minutes for it to finish, then download **`SOLO-LEVELING-APK`**.
-4. Extract **`app-debug.apk`** and install/share it on any Android phone!
+3. Wait ~3 minutes, then download **`SOLO-LEVELING-APK`** and extract **`app-debug.apk`** to install/share on any Android phone.
+
+### Enable Native In-App Gmail Sign-In Inside the `.apk` (One-Time Setup)
+By default, Android WebViews block browser-popup Gmail sign-in. To use the real **native Android Google Account picker** right inside the APK:
+1. Open the **Firebase Console** for project **`commanding-canyon-d3zd3`**.
+2. Click **Add app → Android** with package name **`com.sololeveling.workout`**.
+3. Copy the **`SHA1:`** fingerprint printed in the GitHub Actions log step **Print APK SHA-1 fingerprint** and paste it into the Android app's **SHA certificate fingerprints** field in Firebase Console.
+   *(Tip: To keep the same SHA-1 across future GitHub rebuilds, base64-encode a local `~/.android/debug.keystore` and save it as a GitHub repo secret named `ANDROID_KEYSTORE_BASE64`.)*
+4. Download **`google-services.json`** from Firebase Console, upload it to the **root folder** of your GitHub repo (next to `package.json`), and re-run **Build SOLO LEVELING Android APK**. The workflow automatically installs `@capacitor-firebase/authentication`, copies `google-services.json`, and turns on native in-app Gmail sign-in!
 
 ---
 
