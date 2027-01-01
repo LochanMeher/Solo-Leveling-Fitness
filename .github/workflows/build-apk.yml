@@ -92,6 +92,25 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Align Android authentication dependency versions
+        run: |
+          # The Firebase Authentication plugin and Firebase Android SDK request
+          # different versions of Google auth / Credential Manager libraries.
+          # Force one compatible set across Android compile and runtime classpaths.
+          cat >> android/build.gradle <<'GRADLE'
+          
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.force(
+                      'com.google.android.gms:play-services-auth:22.0.0',
+                      'androidx.credentials:credentials:1.6.0',
+                      'androidx.credentials:credentials-play-services-auth:1.6.0',
+                      'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+                  )
+              }
+          }
+          GRADLE
+
       - name: Apply app launcher icons & splash screen from uploaded logo
         run: |
           RES="android/app/src/main/res"
