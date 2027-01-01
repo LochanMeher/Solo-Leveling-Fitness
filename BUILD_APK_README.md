@@ -20,7 +20,7 @@ This package contains the **complete, free, subscription-free SOLO LEVELING sour
 ---
 
 ## Option 3 — Build `.apk` Locally on Your Computer
-Requires **Node.js 20+** and **Android Studio** (with Java 21 + Android SDK).
+Requires **Node.js 22+** and **Android Studio** (with Java 21 + Android SDK).
 
 - **Windows**: Double-click `build-apk.bat`
 - **macOS / Linux**: Run `chmod +x build-apk.sh && ./build-apk.sh`
