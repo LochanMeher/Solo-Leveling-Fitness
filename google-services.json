@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "548107292327-sbt0tto2u9djfsrjvekn8v0o2b1eg710.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sololeveling.workout",
+            "certificate_hash": "0846c2ec94ed9deb5f2f86f0d4674e295c510994"
+          }
+        },
+        {
           "client_id": "548107292327-v9o364d7io9kp4ba9kt6canjaa9erkbt.apps.googleusercontent.com",
           "client_type": 3
         }
