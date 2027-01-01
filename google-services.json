@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "548107292327",
+    "project_id": "commanding-canyon-d3zd3",
+    "storage_bucket": "commanding-canyon-d3zd3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:548107292327:android:728113556bdaa8fd345582",
+        "android_client_info": {
+          "package_name": "com.sololeveling.workout"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "548107292327-v9o364d7io9kp4ba9kt6canjaa9erkbt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiD4D3vpSv0WPZklmiAfvz5yDLmiS6KSo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "548107292327-v9o364d7io9kp4ba9kt6canjaa9erkbt.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
