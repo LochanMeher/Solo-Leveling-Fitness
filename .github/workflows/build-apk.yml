@@ -1,0 +1,63 @@
+name: Build SOLO LEVELING Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 21 (for Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Capacitor Android packages
+        run: npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Add Android project & sync assets
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Apply app launcher icons from uploaded logo
+        run: |
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          mkdir -p android/app/src/main/res/mipmap-xxhdpi
+          mkdir -p android/app/src/main/res/mipmap-xhdpi
+          mkdir -p android/app/src/main/res/mipmap-hdpi
+          mkdir -p android/app/src/main/res/mipmap-mdpi
+          cp public/pwa-512x512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+          cp public/pwa-192x192.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
+          cp public/pwa-192x192.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png || true
+          cp public/pwa-192x192.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png || true
+          cp public/pwa-192x192.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png || true
+
+      - name: Compile debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload shareable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOLO-LEVELING-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
