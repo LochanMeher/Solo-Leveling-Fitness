@@ -1,15 +1,21 @@
 import React, { useRef, useState } from 'react';
 import {
   Archive,
+  Cloud,
+  CloudOff,
+  Crown,
   Download,
+  LogOut,
   RefreshCcw,
   Share2,
+  ShieldCheck,
   Upload,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
 import { playSystemClickSound, playTransitionSound, playWindowOpenSound } from '../utils/audio';
 
@@ -18,6 +24,7 @@ interface Props {
 }
 
 export const SettingsModal: React.FC<Props> = ({ onClose }) => {
+  const { user, isAdmin, signingIn, authError, signInWithGoogle, signOutUser } = useAuth();
   const {
     state,
     updateProfile,
@@ -26,6 +33,14 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
     loadSampleWeek,
     resetAllData,
     pushToast,
+    switchTab,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    cloudConflict,
+    syncNow,
+    restoreFromCloud,
+    overwriteCloudWithLocal,
   } = useGame();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -83,7 +98,7 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#6e98e6]/16">
           <div>
             <h2 className="font-[var(--font-heading)] text-xl font-bold text-white">Settings & Export</h2>
-            <p className="text-xs text-[#8ea0c4]">100% free · Local storage · Offline PWA</p>
+            <p className="text-xs text-[#8ea0c4]">100% free · Local & Gmail cloud sync · Offline PWA</p>
           </div>
           <button
             type="button"
@@ -97,6 +112,188 @@ export const SettingsModal: React.FC<Props> = ({ onClose }) => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* Gmail Account & Cloud Save */}
+          <section className="rounded-xl border border-[#2b9cff]/40 bg-gradient-to-br from-[#0b1836] to-[#11122e] p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  {user ? (
+                    <Cloud className="w-4 h-4 text-emerald-300 shrink-0" />
+                  ) : (
+                    <CloudOff className="w-4 h-4 text-[#7e93bd] shrink-0" />
+                  )}
+                  <span>Gmail Cloud Save</span>
+                </h3>
+                <p className="mt-0.5 text-xs text-[#9cb0d8] leading-relaxed">
+                  {user
+                    ? 'Your workouts, quests, programs, and hunter stats sync automatically to your linked Gmail ID.'
+                    : 'Link your Gmail ID to back up and sync all progress across web and mobile.'}
+                </p>
+              </div>
+              {isAdmin && (
+                <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-400/45 bg-amber-500/15 text-[10px] font-bold text-amber-200">
+                  <Crown className="w-3 h-3" />
+                  <span>Admin</span>
+                </span>
+              )}
+            </div>
+
+            {!user ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  data-major-sound="true"
+                  disabled={signingIn}
+                  onClick={async () => {
+                    const signed = await signInWithGoogle();
+                    if (signed) {
+                      playTransitionSound(state.profile.soundEnabled, { force: true });
+                    }
+                  }}
+                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#2b9cff] hover:bg-[#52b0ff] text-[#040a16] text-sm font-bold flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#040a16"
+                      d="M21.35 11.1h-9.18v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                    />
+                  </svg>
+                  <span>{signingIn ? 'Connecting Gmail…' : 'Link Gmail Account'}</span>
+                </button>
+                {authError && (
+                  <p className="text-[11px] text-rose-300 leading-snug">{authError}</p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 rounded-xl border border-[#6e98e6]/18 bg-[#070f22] p-2.5">
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || 'Hunter'}
+                      referrerPolicy="no-referrer"
+                      className="w-9 h-9 rounded-lg border border-[#2b9cff]/45 object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-lg border border-[#2b9cff]/45 bg-[#0d1c3d] flex items-center justify-center font-bold text-[#5bb7ff] shrink-0">
+                      {(user.email || 'H').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                      <span className="truncate">{user.displayName || state.profile.name}</span>
+                      {user.emailVerified && <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                    </div>
+                    <div className="text-[11px] text-[#8ea0c4] truncate">{user.email}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div
+                      className={`text-[10px] font-bold uppercase ${
+                        syncStatus === 'error'
+                          ? 'text-rose-300'
+                          : syncStatus === 'syncing'
+                          ? 'text-amber-300'
+                          : 'text-emerald-300'
+                      }`}
+                    >
+                      {syncStatus === 'syncing'
+                        ? 'Syncing…'
+                        : syncStatus === 'error'
+                        ? 'Sync Error'
+                        : 'Synced'}
+                    </div>
+                    {lastSyncedAt && (
+                      <div className="text-[10px] text-[#7e93bd]">
+                        {new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {syncError && (
+                  <div className="rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200 break-words">
+                    {syncError}
+                  </div>
+                )}
+
+                {cloudConflict && (
+                  <div className="rounded-xl border border-[#8b5cf6]/45 bg-[#1b143b]/70 p-3 space-y-2.5">
+                    <div className="text-xs font-bold text-white">
+                      Cloud backup differs from this device
+                    </div>
+                    <div className="text-[11px] text-[#d8c9ff]">
+                      Cloud: Lv {cloudConflict.level} · {Math.round(cloudConflict.totalXP).toLocaleString()} XP · {cloudConflict.totalWorkouts} workouts
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void restoreFromCloud(false)}
+                        className="min-h-[38px] rounded-lg bg-[#8b5cf6] hover:bg-[#a78bfa] text-xs font-bold text-white cursor-pointer"
+                      >
+                        Restore Cloud Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void overwriteCloudWithLocal()}
+                        className="min-h-[38px] rounded-lg border border-[#2b9cff]/40 bg-[#2b9cff]/15 hover:bg-[#2b9cff]/25 text-xs font-bold text-white cursor-pointer"
+                      >
+                        Upload This Device
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={syncStatus === 'syncing'}
+                    onClick={() => void syncNow('Manual cloud sync')}
+                    className="min-h-[40px] rounded-xl bg-[#2b9cff]/18 hover:bg-[#2b9cff]/28 border border-[#2b9cff]/40 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Cloud className="w-3.5 h-3.5" />
+                    <span>Sync Now</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={syncStatus === 'syncing'}
+                    onClick={() => void restoreFromCloud(false)}
+                    className="min-h-[40px] rounded-xl border border-[#6e98e6]/25 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Restore Cloud</span>
+                  </button>
+                </div>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    data-major-sound="true"
+                    onClick={() => {
+                      switchTab('admin');
+                      onClose();
+                    }}
+                    className="w-full min-h-[42px] rounded-xl border border-amber-400/45 bg-amber-500/16 hover:bg-amber-500/24 text-xs font-bold text-amber-100 flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <Crown className="w-4 h-4 text-amber-300" />
+                    <span>Open Admin Monitoring Portal</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutUser();
+                    pushToast({ title: 'Gmail unlinked', subtitle: 'Your local save stays on this device.', tone: 'blue' });
+                  }}
+                  className="w-full min-h-[38px] rounded-xl border border-[#6e98e6]/20 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-medium text-[#9cb0d8] hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
+          </section>
+
           {/* Mobile Install & APK ZIP Package */}
           <section className="rounded-xl border border-[#2b9cff]/35 bg-[#0b1730] p-4 space-y-3">
             <div>

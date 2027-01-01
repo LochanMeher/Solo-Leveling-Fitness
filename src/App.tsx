@@ -5,6 +5,8 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Cloud,
+  Crown,
   Dumbbell,
   Play,
   ScrollText,
@@ -14,14 +16,17 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LevelUpModal, SessionSummaryModal, ToastStack } from './components/Overlays';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal } from './components/SettingsModal';
 import { SystemTransitionFX } from './components/SystemTransitionFX';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { GameProvider, useGame } from './context/GameContext';
 import { AppTab } from './types';
 import { playWindowCloseSound, playWindowOpenSound } from './utils/audio';
+import { AdminView } from './views/AdminView';
 import { ProgressView } from './views/ProgressView';
 import { QuestsView } from './views/QuestsView';
 import { StatusView } from './views/StatusView';
@@ -40,7 +45,8 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: React.ElementType }[] = [
 ];
 
 const AppShell: React.FC = () => {
-  const { state, currentTab, switchTab, levelInfo, currentRank, updateProfile } = useGame();
+  const { user, isAdmin } = useAuth();
+  const { state, currentTab, switchTab, levelInfo, currentRank, updateProfile, syncStatus } = useGame();
   const [showSettings, setShowSettings] = useState(false);
   const [bootVisible, setBootVisible] = useState(true);
 
@@ -61,6 +67,8 @@ const AppShell: React.FC = () => {
         return <WorkoutsView />;
       case 'progress':
         return <ProgressView />;
+      case 'admin':
+        return isAdmin ? <AdminView /> : <StatusView />;
     }
   };
 
@@ -142,6 +150,22 @@ const AppShell: React.FC = () => {
               </button>
             );
           })}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => switchTab('admin')}
+              className={`relative w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-sm font-semibold transition cursor-pointer overflow-hidden ${
+                currentTab === 'admin'
+                  ? 'bg-amber-500/18 text-amber-100 border border-amber-400/45'
+                  : 'text-amber-300/90 hover:text-amber-100 hover:bg-amber-500/10 border border-amber-400/20'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Crown className="w-4 h-4 text-amber-300" />
+                <span>Admin Portal</span>
+              </span>
+            </button>
+          )}
         </nav>
 
         <div className="p-4 border-t border-[#6e98e6]/12 space-y-2.5">
@@ -157,6 +181,31 @@ const AppShell: React.FC = () => {
               />
             </div>
           </div>
+
+          <button
+            type="button"
+            data-major-sound="true"
+            onClick={() => {
+              playWindowOpenSound(state.profile.soundEnabled);
+              setShowSettings(true);
+            }}
+            className="w-full min-h-[40px] px-3 rounded-xl border border-[#2b9cff]/28 bg-[#0b162e] text-[11px] font-semibold text-[#d6e6ff] flex items-center gap-2 hover:bg-[#102042] transition cursor-pointer"
+          >
+            <Cloud
+              className={`w-3.5 h-3.5 shrink-0 ${
+                user
+                  ? syncStatus === 'error'
+                    ? 'text-rose-300'
+                    : syncStatus === 'syncing'
+                    ? 'text-amber-300 animate-pulse'
+                    : 'text-emerald-300'
+                  : 'text-[#7e93bd]'
+              }`}
+            />
+            <span className="truncate">
+              {user ? user.email : 'Link Gmail Cloud Save'}
+            </span>
+          </button>
 
           <PWAInstallButton />
 
@@ -191,6 +240,18 @@ const AppShell: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-1 shrink-0">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => switchTab('admin')}
+              className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg cursor-pointer ${
+                currentTab === 'admin' ? 'bg-amber-500/20 text-amber-300' : 'text-amber-300/85 hover:text-amber-200'
+              }`}
+              aria-label="Open Admin Portal"
+            >
+              <Crown className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => updateProfile({ soundEnabled: !state.profile.soundEnabled })}
@@ -282,8 +343,12 @@ const AppShell: React.FC = () => {
 
 export default function App() {
   return (
-    <GameProvider>
-      <AppShell />
-    </GameProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <GameProvider>
+          <AppShell />
+        </GameProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

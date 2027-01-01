@@ -38,6 +38,16 @@ import {
   getWeekKey,
 } from '../utils/progression';
 
+import { useAuth } from './AuthContext';
+import {
+  ActivityEventType,
+  deleteSessionFromCloud,
+  getRemoteSummaryMeta,
+  loadHunterFromCloud,
+  RemoteSnapshotMeta,
+  syncHunterToCloud,
+} from '../services/cloudSync';
+
 const STORAGE_KEY = 'solo_leveling_state_v1';
 
 export interface ToastMessage {
@@ -113,6 +123,16 @@ interface GameContextValue {
   importBackupJSON: (jsonText: string) => { ok: boolean; error?: string };
   loadSampleWeek: () => void;
   resetAllData: () => void;
+
+  // Gmail Cloud Sync
+  syncStatus: 'local' | 'syncing' | 'synced' | 'error';
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  cloudConflict: RemoteSnapshotMeta | null;
+  syncNow: (reason?: string) => Promise<void>;
+  restoreFromCloud: (silent?: boolean) => Promise<void>;
+  overwriteCloudWithLocal: () => Promise<void>;
+  dismissCloudConflict: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -201,6 +221,7 @@ function getEmptyQuestLog(date: string): DailyQuestLog {
 }
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, authReady, isAdmin } = useAuth();
   const [state, setState] = useState<AppState>(loadState);
   const [currentTab, setCurrentTab] = useState<AppTab>('status');
   const [levelUpEvent, setLevelUpEvent] = useState<LevelUpEvent | null>(null);
@@ -208,8 +229,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [transitionSeq, setTransitionSeq] = useState(0);
   const [clearBurst, setClearBurst] = useState<{ seq: number; tone: 'blue' | 'violet' } | null>(null);
-  const pendingLevelRef = useRef<LevelUpEvent | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [cloudConflict, setCloudConflict] = useState<RemoteSnapshotMeta | null>(null);
 
+  const pendingLevelRef = useRef<LevelUpEvent | null>(null);
+  const stateRef = useRef<AppState>(state);
+  const linkedUidRef = useRef<string | null>(null);
+  const lastSyncedFingerprintRef = useRef<string>('');
+  const suppressNextAutoSyncRef = useRef(false);
+  const hunterDocExistsRef = useRef<boolean | undefined>(undefined);
+  const pendingSessionSyncRef = useRef<{
+    session: WorkoutSession;
+    event: { type: ActivityEventType; summary: string; value?: number };
+  } | null>(null);
+
+  stateRef.current = state;
   const todayKey = getTodayDateKey();
 
   // Persist to localStorage automatically
@@ -271,6 +307,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const switchTab = useCallback(
     (tab: AppTab, silent = false) => {
+      if (tab === 'admin' && !isAdmin) {
+        setCurrentTab('status');
+        return;
+      }
       setCurrentTab(tab);
       setTransitionSeq((n) => n + 1);
       if (!silent && tab === 'quests') {
@@ -278,8 +318,248 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [state.profile.soundEnabled]
+    [isAdmin, state.profile.soundEnabled]
   );
+
+  // If user signs out or loses admin role while on admin tab, bounce safely to status
+  useEffect(() => {
+    if (currentTab === 'admin' && authReady && !isAdmin) {
+      setCurrentTab('status');
+    }
+  }, [authReady, currentTab, isAdmin]);
+
+  const computeSyncFingerprint = useCallback((s: AppState) => {
+    const { activeDraft: _ignoreDraft, ...rest } = s;
+    return JSON.stringify(rest);
+  }, []);
+
+  const restoreFromCloud = useCallback(
+    async (silent = false) => {
+      if (!user || !user.emailVerified) return;
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const { cloudState, sessions } = await loadHunterFromCloud(user.uid);
+        if (!cloudState && sessions.length === 0) {
+          setSyncStatus('synced');
+          if (!silent) {
+            pushToast({ title: 'No cloud save found yet', subtitle: 'Tap Sync Now to upload this device.', tone: 'amber' });
+          }
+          return;
+        }
+        const base = createInitialState();
+        const merged: AppState = {
+          ...base,
+          ...(cloudState || {}),
+          profile: { ...base.profile, ...(cloudState?.profile || {}) },
+          gymProfiles: cloudState?.gymProfiles?.length ? cloudState.gymProfiles : base.gymProfiles,
+          programs: cloudState?.programs?.length ? cloudState.programs : base.programs,
+          dailyQuests: cloudState?.dailyQuests?.length ? cloudState.dailyQuests : base.dailyQuests,
+          customExercises: cloudState?.customExercises || [],
+          sessions: sessions.length ? sessions : [],
+          activeDraft: stateRef.current.activeDraft,
+          questLogs: cloudState?.questLogs || {},
+          claimedGateIds: cloudState?.claimedGateIds || [],
+          unlockedAchievements: cloudState?.unlockedAchievements || {},
+          bodyMetrics: cloudState?.bodyMetrics || [],
+          exerciseRecords: cloudState?.exerciseRecords || {},
+        };
+        suppressNextAutoSyncRef.current = true;
+        lastSyncedFingerprintRef.current = computeSyncFingerprint(merged);
+        hunterDocExistsRef.current = true;
+        setState(merged);
+        setCloudConflict(null);
+        setLastSyncedAt(new Date().toISOString());
+        setSyncStatus('synced');
+        if (!silent) {
+          playTransitionSound(merged.profile.soundEnabled, { force: true });
+          pushToast({
+            title: 'Cloud progress restored',
+            subtitle: `Loaded from ${user.email}`,
+            tone: 'emerald',
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Cloud restore failed';
+        setSyncError(msg);
+        setSyncStatus('error');
+        if (!silent) pushToast({ title: 'Cloud restore failed', subtitle: 'Check connection and try again.', tone: 'amber' });
+      }
+    },
+    [computeSyncFingerprint, pushToast, user]
+  );
+
+  const syncNow = useCallback(
+    async (reason?: string) => {
+      if (!user || !user.emailVerified) return;
+      const snapshot = stateRef.current;
+      const fp = computeSyncFingerprint(snapshot);
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        await syncHunterToCloud(user, snapshot, {
+          syncAllSessions: true,
+          hunterDocExists: hunterDocExistsRef.current,
+          event: reason
+            ? {
+                type: 'cloud_sync',
+                summary: reason,
+                value: snapshot.profile.totalXP,
+              }
+            : undefined,
+        });
+        hunterDocExistsRef.current = true;
+        lastSyncedFingerprintRef.current = fp;
+        setCloudConflict(null);
+        setLastSyncedAt(new Date().toISOString());
+        setSyncStatus('synced');
+        if (reason) {
+          playTransitionSound(snapshot.profile.soundEnabled, { force: true });
+          pushToast({ title: 'Synced to Gmail cloud', subtitle: user.email || '', tone: 'blue' });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Cloud sync failed';
+        setSyncError(msg);
+        setSyncStatus('error');
+        if (reason) pushToast({ title: 'Cloud sync failed', subtitle: 'Your local save is still safe.', tone: 'amber' });
+      }
+    },
+    [computeSyncFingerprint, pushToast, user]
+  );
+
+  const overwriteCloudWithLocal = useCallback(async () => {
+    setCloudConflict(null);
+    await syncNow('Uploaded local progress to cloud');
+  }, [syncNow]);
+
+  // Initial sync check when Gmail user signs in / out
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      linkedUidRef.current = null;
+      hunterDocExistsRef.current = undefined;
+      lastSyncedFingerprintRef.current = '';
+      setCloudConflict(null);
+      setSyncStatus('local');
+      setSyncError(null);
+      setLastSyncedAt(null);
+      return;
+    }
+    if (!user.emailVerified) {
+      setSyncStatus('error');
+      setSyncError('Please verify your Gmail address before cloud sync.');
+      return;
+    }
+    if (linkedUidRef.current === user.uid) return;
+    linkedUidRef.current = user.uid;
+
+    let cancelled = false;
+    (async () => {
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const meta = await getRemoteSummaryMeta(user);
+        if (cancelled) return;
+        const local = stateRef.current;
+        const localHasProgress = local.profile.totalXP > 0 || local.sessions.length > 0;
+        if (!meta) {
+          hunterDocExistsRef.current = false;
+          await syncHunterToCloud(user, local, {
+            syncAllSessions: true,
+            hunterDocExists: false,
+            event: {
+              type: 'account_linked',
+              summary: `${local.profile.name} linked Gmail account`,
+              value: local.profile.totalXP,
+            },
+          });
+          if (cancelled) return;
+          hunterDocExistsRef.current = true;
+          lastSyncedFingerprintRef.current = computeSyncFingerprint(local);
+          setLastSyncedAt(new Date().toISOString());
+          setSyncStatus('synced');
+          pushToast({
+            title: 'Gmail linked & backed up',
+            subtitle: user.email || '',
+            tone: 'emerald',
+          });
+        } else {
+          hunterDocExistsRef.current = true;
+          const remoteHasProgress = meta.totalXP > 0 || meta.totalWorkouts > 0;
+          if (!localHasProgress && remoteHasProgress) {
+            await restoreFromCloud(false);
+          } else if (
+            localHasProgress &&
+            remoteHasProgress &&
+            (local.profile.totalXP !== meta.totalXP || local.sessions.length !== meta.totalWorkouts)
+          ) {
+            setCloudConflict(meta);
+            setLastSyncedAt(meta.updatedAtIso);
+            setSyncStatus('synced');
+            pushToast({
+              title: 'Cloud save found',
+              subtitle: 'Open Settings to restore or overwrite cloud.',
+              tone: 'violet',
+            });
+          } else {
+            lastSyncedFingerprintRef.current = computeSyncFingerprint(local);
+            setLastSyncedAt(meta.updatedAtIso);
+            setSyncStatus('synced');
+          }
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : 'Cloud link failed';
+        setSyncError(msg);
+        setSyncStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, computeSyncFingerprint, pushToast, restoreFromCloud, user]);
+
+  // Debounced auto-sync for persisted state changes (ignores activeDraft set ticks)
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) return;
+    if (linkedUidRef.current !== user.uid) return;
+    if (cloudConflict) return;
+
+    if (suppressNextAutoSyncRef.current) {
+      suppressNextAutoSyncRef.current = false;
+      return;
+    }
+
+    const pendingSession = pendingSessionSyncRef.current;
+    const fp = computeSyncFingerprint(state);
+    if (!pendingSession && fp === lastSyncedFingerprintRef.current) return;
+
+    const delay = pendingSession ? 120 : 2600;
+    const timer = window.setTimeout(async () => {
+      const toSyncSession = pendingSessionSyncRef.current;
+      pendingSessionSyncRef.current = null;
+      setSyncStatus('syncing');
+      try {
+        await syncHunterToCloud(user, stateRef.current, {
+          sessionToSync: toSyncSession?.session,
+          event: toSyncSession?.event,
+          hunterDocExists: hunterDocExistsRef.current,
+        });
+        hunterDocExistsRef.current = true;
+        lastSyncedFingerprintRef.current = computeSyncFingerprint(stateRef.current);
+        setLastSyncedAt(new Date().toISOString());
+        setSyncStatus('synced');
+        setSyncError(null);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Auto-sync failed';
+        setSyncError(msg);
+        setSyncStatus('error');
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [authReady, cloudConflict, computeSyncFingerprint, state, user]);
 
   /**
    * Computes current achievement metric values & grants any newly unlocked achievements.
@@ -1008,6 +1288,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     });
 
+    pendingSessionSyncRef.current = {
+      session: completedSession,
+      event: {
+        type: 'workout_completed',
+        summary: `Completed "${completedSession.name}" (${completedSets} sets · ${Math.round(totalVolumeKg)} kg)`,
+        value: Math.round(totalVolumeKg),
+      },
+    };
     setLastSessionSummary(completedSession);
     return completedSession;
   }, [awardXPAndEvaluate, exerciseMap, pushToast, state.activeDraft, state.exerciseRecords, state.profile.streakDays, todayKey]);
@@ -1017,12 +1305,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     pushToast({ title: 'Draft discarded', tone: 'amber' });
   }, [pushToast]);
 
-  const deleteSession = useCallback((sessionId: string) => {
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.filter((s) => s.id !== sessionId),
-    }));
-  }, []);
+  const deleteSession = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.filter((s) => s.id !== sessionId),
+      }));
+      if (user && user.emailVerified) {
+        void deleteSessionFromCloud(user, sessionId).catch(() => {});
+      }
+    },
+    [user]
+  );
 
   // --- PROGRAMS, EXERCISES & GYM PROFILES ---
   const saveProgram = useCallback(
@@ -1491,6 +1785,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     importBackupJSON,
     loadSampleWeek,
     resetAllData,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    cloudConflict,
+    syncNow,
+    restoreFromCloud,
+    overwriteCloudWithLocal,
+    dismissCloudConflict: () => setCloudConflict(null),
   };
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

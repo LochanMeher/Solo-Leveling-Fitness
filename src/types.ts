@@ -1,4 +1,4 @@
-export type AppTab = 'status' | 'quests' | 'train' | 'workouts' | 'progress';
+export type AppTab = 'status' | 'quests' | 'train' | 'workouts' | 'progress' | 'admin';
 
 export type WeightUnit = 'kg' | 'lb';
 
