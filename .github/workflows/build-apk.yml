@@ -176,7 +176,8 @@ jobs:
       - name: Print APK SHA-1 fingerprint (for Firebase Android Google Sign-In)
         run: |
           echo "=== SOLO LEVELING APK Signing Fingerprint ==="
-          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload shareable APK artifact
         uses: actions/upload-artifact@v4
